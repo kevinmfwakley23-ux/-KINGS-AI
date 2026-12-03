@@ -417,7 +417,9 @@ function evaluateRubric(
   } else if (review.score < scoring.minimumScore) {
     blockers.push(`Rubric score was below ${scoring.minimumScore}.`);
   }
-  if (typeof review.evaluatorId !== "string" || !review.evaluatorId.trim() || review.evaluatorId === modelId) {
+  if (typeof review.evaluatorId !== "string" || !review.evaluatorId.trim() ||
+    review.evaluatorId !== review.evaluatorId.trim() || PLACEHOLDER_PATTERN.test(review.evaluatorId) ||
+    review.evaluatorId.normalize("NFKC").toLocaleLowerCase("en-US") === modelId.normalize("NFKC").toLocaleLowerCase("en-US")) {
     blockers.push("Rubric evaluator must be identified and distinct from the evaluated model.");
   }
   if (
