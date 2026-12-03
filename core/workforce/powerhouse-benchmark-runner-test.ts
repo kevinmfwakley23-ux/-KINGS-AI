@@ -230,6 +230,34 @@ assert(
   "A model must not attest its own subjective rubric score.",
 );
 
+// Reviewer identity aliases must not turn a self-attestation into independent evidence.
+for (const evaluatorId of [
+  " kings-candidate-001 ",
+  "KINGS-CANDIDATE-001",
+  "ｋｉｎｇｓ-candidate-001",
+  "unknown",
+  "TBD",
+]) {
+  const invalidReviews = responses(validManifest);
+  const review = invalidReviews.find((item) => item.taskId === "storytelling-held-out-01")?.review;
+  if (!review) throw new Error("Test fixture failure.");
+  review.evaluatorId = evaluatorId;
+  const invalidRun = runner.run({
+    modelId: "kings-candidate-001",
+    evaluatedAt: "2026-10-24T20:00:00.000Z",
+    manifest: validManifest,
+    responses: invalidReviews,
+  });
+  const result = invalidRun.taskEvaluations.find((item) => item.taskId === "storytelling-held-out-01");
+  assert(result?.passed === false && result.criticalFailure,
+    "Invalid reviewer identity must fail the critical rubric task.");
+  assert(!qualificationAuthority.evaluate({
+    modelId: "kings-candidate-001",
+    submittedAt: "2026-10-24T20:00:00.000Z",
+    domainBenchmarks: invalidRun.domainBenchmarks,
+  }).productionQualified, "Invalid reviewer identity must block promotion.");
+}
+
 const mismatchedResponses = responses(validManifest);
 mismatchedResponses[0].modelId = "different-model";
 expectFailure(
