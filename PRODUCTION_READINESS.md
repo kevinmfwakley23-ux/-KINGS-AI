@@ -6,8 +6,8 @@ K.I.N.G.S. is configured for Node.js 22+ and Python 3.11+ on Windows, macOS, and
 
 1. `npm ci`
 2. Configure environment variables from `.env.example` in your shell/secret manager.
-3. Optional local AI: run Ollama.
-4. Optional routed AI: run OmniRoute and/or 9Router and configure their base URL, model aliases, and API key.
+3. Run an owner-operated inference server serving a real model you are authorized to use: `KINGS_SELF_HOSTED_BASE_URL` plus `KINGS_SELF_HOSTED_MODEL` for a local OpenAI-compatible llama.cpp/vLLM server, or `KINGS_OLLAMA_BASE_URL` plus `KINGS_OLLAMA_MODEL` for local Ollama.
+4. Keep `KINGS_INTELLIGENCE_MODE=sovereign` (default). This prevents external AI inference even if external gateway credentials exist. `hybrid` is an explicit alternative for deployments that permit outside models, **not** the independent K.I.N.G.S. model target.
 5. `npm run verify`
 6. `npm start`
 7. Open `http://127.0.0.1:8787`.
@@ -35,8 +35,11 @@ data. The server checks the credential, returns a redirect to `/`, and issues
 a `Secure`, `HttpOnly`, `SameSite=Strict` host cookie containing a
 hash-derived session value rather than the reusable owner token. Invalid,
 duplicate, or oversized credentials fail closed. The old root GET
-`/?access=<token>` remains available temporarily for older clients; it is
-not recommended because request URLs can enter access logs and browser history.
+`/?access=<token>` is **disabled by default** because the reusable owner
+secret can leak into access logs, browser history, and intermediary telemetry.
+For a temporary migration of older clients only, the owner may set
+`KINGS_ENABLE_LEGACY_GET_BOOTSTRAP=1` server-side. Remove this override after
+migrating old clients, and never share a master owner token in a URL.
 The owner API also accepts the original token as a Bearer credential for
 non-browser clients. `/health` remains a minimal unauthenticated infrastructure
 probe; owner UI and `/api/status` require authentication whenever the owner
@@ -45,6 +48,52 @@ token is configured, including when the server binds to loopback.
 Do not expose the owner console through plain public HTTP. A firewall is useful
 defense in depth but is not a substitute for K.I.N.G.S.' application-layer owner
 authentication and HTTPS transport.
+
+## Independent inference and honest capability evidence
+
+Sovereign mode applies to both the owner mission executor and the app-facing Responses API. The default provider order is `kings-self-hosted,ollama-internal`; external models are not registered, and injected external adapters are rejected. No private local model configured means **no model inference**, not an undocumented cloud fallback. The first-party K.I.N.G.S. workforce controls tasks, context, memory, tools, code writes, evaluation, and recovery. Ollama is an owner-operated inference engine, not an outside agent; a downloaded third-party model weight still does **not** mean the model was trained by K.I.N.G.S. or matches frontier performance. Production independence of model **weights** requires a lawfully sourced, owner-controlled base and demonstrated internal fine-tuning or training, plus rights-cleared private benchmarks.
+
+The existing HTTPS web research gateway can retrieve outside information only within the governed request and source rules; retrieving information does not authorize model-weight training, copyright infringement, or automatic permanent knowledge promotion. The owner can request research without delegating model inference to a remote AI agent.
+
+The offline LoRA trainer and deployment boundary are documented in
+[sovereign inference and training](docs/SOVEREIGN_INFERENCE_AND_TRAINING.md).
+A fine-tuning script is not a trained or independently qualified model. The
+runner requires a real licensed base model and rights-cleared private data.
+The optional `KINGS_OLLAMA_CONTEXT_TOKENS` passes directly to the local
+inference server and remains hardware/model-dependent.
+
+## Real sovereign chat from Android and desktop
+
+The authenticated owner console exposes a seven-office chat screen and
+`GET /api/owner-chat` (declared model/capability discovery) plus
+`POST /api/owner-chat` (actual local inference). The POST requires
+`X-KINGS-Owner-Action: send-chat` and a JSON `domain`, bounded user/assistant
+`messages`, and optional `maxOutputTokens`. Browser requests cannot inject
+provider selection, system messages, model credentials, or hidden tool calls.
+The router uses the owner-hosted local/self-hosted model or local Ollama;
+sovereign mode never delegates to an outside AI agent. The screen keeps chat
+history only in the current browser process, not on a server.
+
+This **does not install model weights on the phone**: the native mobile client
+must reach a secured owner-operated backend and that backend must serve a real,
+qualified model. No model configured produces a 503 error rather than a fake
+answer. Specialist capability declarations and successful inference are not
+proof that an independently trained expert model exists. Run a live seven-domain
+held-out evaluation before advertising professional-grade model capabilities.
+
+## Owner-approved internet research on every client
+
+The authenticated owner console now exposes `POST /api/owner-research` and a
+browser/mobile research panel. It requires the fixed
+`X-KINGS-Owner-Action: retrieve-public-sources` confirmation and an
+owner-supplied `question` plus 1–5 explicit public HTTPS `urls`.
+The existing K.I.N.G.S. `AppBrainGateway` and `WebAccessAdapter` retrieve
+the sources, without an outside AI agent. Requests allow HTTPS GET only, block
+private-network targets and redirects, limit each response to 256 KiB, and
+time out after 10 seconds. The results preserve source URLs and time evidence.
+No retrieved text enters permanent memory or model training automatically.
+Live public internet access depends on the deployed backend's network policy,
+DNS, and trusted TLS connectivity and must be tested after deployment.
 
 ## Autonomous coding recovery
 

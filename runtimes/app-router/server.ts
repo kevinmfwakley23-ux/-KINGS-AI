@@ -8,8 +8,7 @@ import {
   type AppBrainMemorySelectionRequest,
   type AppBrainResearchRequest,
 } from "../../core/workforce/app-brain-gateway";
-import { createConfiguredGatewayAdapters } from "../../core/workforce/openai-compatible-gateway";
-import { createConfiguredOllamaAdapter } from "../../core/workforce/ollama-provider-adapter";
+import { assertKingsInferenceSovereignty, registerConfiguredKingsInference, resolveKingsIntelligenceMode, resolveKingsProviderOrder, type KingsIntelligenceMode } from "../../core/workforce/inference-sovereignty";
 import {
   POWERHOUSE_DOMAIN_POLICY_VERSION,
   PowerhouseServiceDomainError,
@@ -40,6 +39,7 @@ export interface RouterRuntimeConfig {
   port: number;
   accessToken?: string;
   providerOrder: string[];
+  intelligenceMode?: KingsIntelligenceMode;
   researchMaxSources: number;
   researchMaxResponseBytes: number;
   researchTimeoutMs: number;
@@ -109,6 +109,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RouterRuntimeC
     .map((value) => value.trim())
     .filter(Boolean);
   if (providerOrder.length === 0) throw new Error("KINGS_APP_ROUTER_PROVIDER_ORDER must contain at least one provider");
+  const intelligenceMode = resolveKingsIntelligenceMode(env);
+  const providerOrder = resolveKingsProviderOrder(env, intelligenceMode);
   return {
     host,
     port: parsePort(env.KINGS_APP_ROUTER_PORT),
@@ -116,6 +118,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RouterRuntimeC
     ...(usageAccountsFile ? { usageAccountsFile, usageLedgerFile } : {}),
     ...(familyInvitationsFile ? { familyInvitationsFile } : {}),
     providerOrder,
+    intelligenceMode,
     researchMaxSources: parsePositiveInteger(
       env.KINGS_APP_RESEARCH_MAX_SOURCES,
       "KINGS_APP_RESEARCH_MAX_SOURCES",
@@ -276,11 +279,9 @@ export function createAppRouterRuntime(
   providers = new ProviderAdapterRegistry(),
   webAccess?: WebAccessAdapter,
 ): http.Server {
-  if (providers.list().length === 0) {
-    for (const provider of createConfiguredGatewayAdapters()) providers.register(provider);
-    const ollama = createConfiguredOllamaAdapter();
-    if (ollama) providers.register(ollama);
-  }
+  const intelligenceMode = config.intelligenceMode ?? "sovereign";
+  if (providers.list().length === 0) registerConfiguredKingsInference(providers, process.env, intelligenceMode);
+  assertKingsInferenceSovereignty(providers, intelligenceMode);
   const router = new AppAiRouter(providers, config.providerOrder);
   const researchWebAccess = webAccess ?? new WebAccessAdapter({
     allowedHosts: config.researchAllowedHosts,
@@ -334,6 +335,7 @@ export function createAppRouterRuntime(
           ok: true,
           service: "kings-ai-app-router",
           providers: providers.listAvailable().map((provider) => provider.id),
+          intelligenceMode,
         });
       }
 
